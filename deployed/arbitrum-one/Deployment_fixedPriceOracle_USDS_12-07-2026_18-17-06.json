@@ -1,0 +1,18 @@
+{
+    "oracle": "0x138579B6f94472bb27C593Dc32E42d18e9E82D42",
+    "token": "0xD74f5255D557944cf7Dd0E45FF521520002D5748",
+    "price": 100000000,
+    "price_precision": 100000000,
+    "transactions": [
+        {
+            "step": "Deployment_transaction",
+            "tx_hash": "0x329742eebf279a79b42b7ca26ab6f8e7f32c9721444f1ec67d67e4b07803de10",
+            "contract": "FixedPriceOracle",
+            "contract_addr": "0x138579B6f94472bb27C593Dc32E42d18e9E82D42",
+            "tx_func": "constructor",
+            "blocknumber": 531107889,
+            "gas_used": 179172,
+            "gas_limit": 200477
+        }
+    ]
+}

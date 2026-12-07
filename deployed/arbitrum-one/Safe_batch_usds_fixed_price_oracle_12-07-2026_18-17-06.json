@@ -1,0 +1,46 @@
+{
+  "version": "1.0",
+  "chainId": "42161",
+  "createdAt": 1796647626943,
+  "meta": {
+    "name": "USDs: USDS fixed price oracle",
+    "description": "Built at block 531107896.\n1. point MasterPriceOracle USDS feed at FixedPriceOracle 0x138579B6f94472bb27C593Dc32E42d18e9E82D42 ($1.00, precision 1e8)",
+    "txBuilderVersion": "1.17.0",
+    "createdFromSafeAddress": "0x5b12d9846F8612E439730d18E1C12634753B1bF1",
+    "createdFromOwnerAddress": "",
+    "checksum": "0x9a5f2adb596259be389529f8ef3c25b0800d44c6990d4259141155e1c4cd5588"
+  },
+  "transactions": [
+    {
+      "to": "0x14D99412dAB1878dC01Fe7a1664cdE85896e8E50",
+      "value": "0",
+      "data": null,
+      "contractMethod": {
+        "inputs": [
+          {
+            "internalType": "address",
+            "name": "_token",
+            "type": "address"
+          },
+          {
+            "internalType": "address",
+            "name": "_source",
+            "type": "address"
+          },
+          {
+            "internalType": "bytes",
+            "name": "_data",
+            "type": "bytes"
+          }
+        ],
+        "name": "updateTokenPriceFeed",
+        "payable": false
+      },
+      "contractInputsValues": {
+        "_token": "0xD74f5255D557944cf7Dd0E45FF521520002D5748",
+        "_source": "0x138579B6f94472bb27C593Dc32E42d18e9E82D42",
+        "_data": "0xd02641a0000000000000000000000000d74f5255d557944cf7dd0e45ff521520002d5748"
+      }
+    }
+  ]
+}
