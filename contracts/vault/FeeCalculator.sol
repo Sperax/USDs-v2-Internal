@@ -92,9 +92,7 @@ contract FeeCalculator is IFeeCalculator {
             });
         } else if (totalCollateral < upperLimit) {
             updatedFeeData = FeeData({
-                nextUpdate: uint32(block.timestamp) + CALIBRATION_GAP,
-                mintFee: baseMintFee,
-                redeemFee: baseRedeemFee
+                nextUpdate: uint32(block.timestamp) + CALIBRATION_GAP, mintFee: baseMintFee, redeemFee: baseRedeemFee
             });
         } else {
             updatedFeeData = FeeData({

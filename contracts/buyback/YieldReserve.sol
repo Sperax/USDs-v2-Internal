@@ -238,11 +238,7 @@ contract YieldReserve is ReentrancyGuard, Ownable {
     /// @param _dstToken Output token address.
     /// @param _amountIn Input amount of _srcToken.
     /// @return Estimated output token amount.
-    function getTokenBForTokenA(address _srcToken, address _dstToken, uint256 _amountIn)
-        public
-        view
-        returns (uint256)
-    {
+    function getTokenBForTokenA(address _srcToken, address _dstToken, uint256 _amountIn) public view returns (uint256) {
         TokenData storage srcTokenData = tokenData[_srcToken];
         TokenData storage dstTokenData = tokenData[_dstToken];
         if (!srcTokenData.srcAllowed) revert InvalidSourceToken();
@@ -252,10 +248,8 @@ contract YieldReserve is ReentrancyGuard, Ownable {
         IOracle.PriceData memory tokenAPriceData = IOracle(oracle).getPrice(_srcToken);
         IOracle.PriceData memory tokenBPriceData = IOracle(oracle).getPrice(_dstToken);
         // Calculating the value
-        return (
-            (_amountIn * srcTokenData.conversionFactor * tokenAPriceData.price * tokenBPriceData.precision)
-                / (tokenBPriceData.price * tokenAPriceData.precision * dstTokenData.conversionFactor)
-        );
+        return ((_amountIn * srcTokenData.conversionFactor * tokenAPriceData.price * tokenBPriceData.precision)
+                / (tokenBPriceData.price * tokenAPriceData.precision * dstTokenData.conversionFactor));
     }
 
     // UTILITY FUNCTIONS

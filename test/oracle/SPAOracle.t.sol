@@ -48,9 +48,10 @@ abstract contract BaseUniOracleTest is BaseTest {
 
         IChainlinkOracle(chainlinkOracle).setTokenData(USDCe, usdcData);
 
-        IMasterOracle(masterOracle).updateTokenPriceFeed(
-            USDCe, address(chainlinkOracle), abi.encodeWithSelector(IChainlinkOracle.getTokenPrice.selector, USDCe)
-        );
+        IMasterOracle(masterOracle)
+            .updateTokenPriceFeed(
+                USDCe, address(chainlinkOracle), abi.encodeWithSelector(IChainlinkOracle.getTokenPrice.selector, USDCe)
+            );
 
         vm.stopPrank();
     }

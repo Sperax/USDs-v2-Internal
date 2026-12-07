@@ -25,7 +25,10 @@ contract FluidStrategy is InitializableAbstractStrategy {
         address _vault,
         uint16 _depositSlippage, // 200 = 2%
         uint16 _withdrawSlippage // 200 = 2%
-    ) external initializer {
+    )
+        external
+        initializer
+    {
         InitializableAbstractStrategy._initialize(_vault, _depositSlippage, _withdrawSlippage);
     }
 

@@ -462,9 +462,12 @@ contract Test_CollectInterest is Test_Harvest {
             uint256 initialAvailableBal = strategy.checkAvailableBalance(assetData[i].asset);
 
             // Mock asset allocation!
-            stdstore.target(strategy.farm()).sig("userInfo(uint256,address)").with_key(assetData[i].rewardPid).with_key(
-                address(strategy)
-            ).depth(0).checked_write(mockBal);
+            stdstore.target(strategy.farm())
+                .sig("userInfo(uint256,address)")
+                .with_key(assetData[i].rewardPid)
+                .with_key(address(strategy))
+                .depth(0)
+                .checked_write(mockBal);
 
             assertEq(strategy.checkAvailableBalance(assetData[i].asset), initialAvailableBal);
             uint256 interestEarned = strategy.checkInterestEarned(assetData[i].asset);

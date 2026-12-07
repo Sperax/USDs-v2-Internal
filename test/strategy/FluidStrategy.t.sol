@@ -518,10 +518,10 @@ contract IntegrationTests is FluidStrategyTest {
         IStrategy(ALTERNATE_STRATEGY).withdrawToVault(ASSET, VaultBalance);
         ICollateralManager(COLLATERAL_MANAGER).removeCollateralStrategy(ASSET, ALTERNATE_STRATEGY);
         ICollateralManager(COLLATERAL_MANAGER).addCollateralStrategy(ASSET, address(strategy), cap);
-        uint256 maxDeposit = (
-            cap
-                * (ERC20(ASSET).balanceOf(VAULT) + ICollateralManager(COLLATERAL_MANAGER).getCollateralInStrategies(ASSET))
-        ) / 10000;
+        uint256 maxDeposit =
+            (cap
+                    * (ERC20(ASSET).balanceOf(VAULT)
+                        + ICollateralManager(COLLATERAL_MANAGER).getCollateralInStrategies(ASSET))) / 10000;
         deal(ASSET, VAULT, depositAmount);
         _allocateIntoStrategy(ASSET, address(strategy), maxDeposit);
         uint256 new_bal = strategy.checkBalance(ASSET);
@@ -552,10 +552,10 @@ contract IntegrationTests is FluidStrategyTest {
         IStrategy(ALTERNATE_STRATEGY).withdrawToVault(ASSET, VaultBalance);
         ICollateralManager(COLLATERAL_MANAGER).removeCollateralStrategy(ASSET, ALTERNATE_STRATEGY);
         ICollateralManager(COLLATERAL_MANAGER).addCollateralStrategy(ASSET, address(strategy), cap);
-        uint256 maxDeposit = (
-            cap
-                * (ERC20(ASSET).balanceOf(VAULT) + ICollateralManager(COLLATERAL_MANAGER).getCollateralInStrategies(ASSET))
-        ) / 10000;
+        uint256 maxDeposit =
+            (cap
+                    * (ERC20(ASSET).balanceOf(VAULT)
+                        + ICollateralManager(COLLATERAL_MANAGER).getCollateralInStrategies(ASSET))) / 10000;
         deal(ASSET, VAULT, depositAmount);
         _allocateIntoStrategy(ASSET, address(strategy), maxDeposit / 2);
         timeTravel(1 hours);

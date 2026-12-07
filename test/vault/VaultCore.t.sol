@@ -244,13 +244,11 @@ contract Test_Allocate is VaultCoreTest {
 
     function test_RevertWhen_AllocationNotAllowed() public useActor(1) {
         uint16 cap = 3000;
-        uint256 maxCollateralUsage = (
-            cap
-                * (
-                    ERC20(_collateral).balanceOf(VAULT)
-                        + ICollateralManager(IVault(VAULT).collateralManager()).getCollateralInStrategies(_collateral)
-                )
-        ) / 10000;
+        uint256 maxCollateralUsage =
+            (cap
+                    * (ERC20(_collateral).balanceOf(VAULT)
+                        + ICollateralManager(IVault(VAULT).collateralManager()).getCollateralInStrategies(_collateral)))
+                / 10000;
 
         uint256 _moreThanMaxCollateralUsage = maxCollateralUsage + 1;
         vm.expectRevert(
@@ -288,13 +286,11 @@ contract Test_Allocate is VaultCoreTest {
 
     function _possibleAllocation() internal view returns (uint256) {
         uint16 cap = 3000;
-        uint256 maxCollateralUsage = (
-            cap
-                * (
-                    ERC20(_collateral).balanceOf(VAULT)
-                        + ICollateralManager(IVault(VAULT).collateralManager()).getCollateralInStrategies(_collateral)
-                )
-        ) / 10000;
+        uint256 maxCollateralUsage =
+            (cap
+                    * (ERC20(_collateral).balanceOf(VAULT)
+                        + ICollateralManager(IVault(VAULT).collateralManager()).getCollateralInStrategies(_collateral)))
+                / 10000;
 
         uint256 collateralBalance = IStrategy(_strategy).checkBalance(_collateral);
         if (maxCollateralUsage >= collateralBalance) {
@@ -876,9 +872,8 @@ contract Test_Redeem is VaultCoreTest {
         vm.expectEmit(true, true, true, false, VAULT);
         emit Redeemed(redeemer, _collateral, _usdsBurnAmt, _calculatedCollateralAmt, _feeAmt);
         vm.prank(redeemer);
-        IVault(VAULT).redeem(
-            _collateral, _usdsAmt, _slippageCorrectedAmt(_calculatedCollateralAmt), _deadline, otherStrategy
-        );
+        IVault(VAULT)
+            .redeem(_collateral, _usdsAmt, _slippageCorrectedAmt(_calculatedCollateralAmt), _deadline, otherStrategy);
         uint256 usdsBalanceOfFeeVaultAfterRedeem = ERC20(USDS).balanceOf(FEE_VAULT);
         uint256 usdsBalanceOfRedeemerAfterRedeem = ERC20(USDS).balanceOf(redeemer);
         uint256 usdceBalanceOfRedeemerAfterRedeem = ERC20(USDCe).balanceOf(redeemer);
@@ -902,9 +897,8 @@ contract Test_Redeem is VaultCoreTest {
         vm.expectEmit(true, true, true, false, VAULT);
         emit Redeemed(redeemer, _collateral, _usdsBurnAmt, _calculatedCollateralAmt, _feeAmt);
         vm.prank(redeemer);
-        IVault(VAULT).redeem(
-            _collateral, _usdsAmt, _slippageCorrectedAmt(_calculatedCollateralAmt), _deadline, defaultStrategy
-        );
+        IVault(VAULT)
+            .redeem(_collateral, _usdsAmt, _slippageCorrectedAmt(_calculatedCollateralAmt), _deadline, defaultStrategy);
         uint256 usdsBalanceOfFeeVaultAfterRedeem = ERC20(USDS).balanceOf(FEE_VAULT);
         uint256 usdsBalanceOfRedeemerAfterRedeem = ERC20(USDS).balanceOf(redeemer);
         uint256 usdceBalanceOfRedeemerAfterRedeem = ERC20(USDCe).balanceOf(redeemer);

@@ -139,13 +139,11 @@ contract TestAllocate is VaultCoreTest {
 
     function _possibleAllocation() internal view returns (uint256) {
         uint16 cap = 3000;
-        uint256 maxCollateralUsage = (
-            cap
-                * (
-                    ERC20(_collateral).balanceOf(VAULT)
-                        + ICollateralManager(IVault(VAULT).collateralManager()).getCollateralInStrategies(_collateral)
-                )
-        ) / 10000;
+        uint256 maxCollateralUsage =
+            (cap
+                    * (ERC20(_collateral).balanceOf(VAULT)
+                        + ICollateralManager(IVault(VAULT).collateralManager()).getCollateralInStrategies(_collateral)))
+                / 10000;
 
         uint256 collateralBalance = IStrategy(_strategy).checkBalance(_collateral);
         if (maxCollateralUsage >= collateralBalance) {

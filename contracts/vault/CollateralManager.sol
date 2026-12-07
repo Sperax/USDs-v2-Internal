@@ -277,8 +277,7 @@ contract CollateralManager is ICollateralManager, Ownable {
             if (collateralStrategies[_collateral][i] == _strategy) {
                 collateralStrategies[_collateral][i] = collateralStrategies[_collateral][numStrategy - 1];
                 collateralStrategies[_collateral].pop();
-                collateralInfo[_collateral].collateralCapacityUsed -=
-                    collateralStrategyInfo[_collateral][_strategy].allocationCap;
+                collateralInfo[_collateral].collateralCapacityUsed -= collateralStrategyInfo[_collateral][_strategy].allocationCap;
                 delete collateralStrategyInfo[_collateral][_strategy];
                 break;
             }
@@ -311,9 +310,9 @@ contract CollateralManager is ICollateralManager, Ownable {
             revert CollateralStrategyNotMapped();
         }
 
-        uint256 maxCollateralUsage = (
-            strategyData.allocationCap * (getCollateralInVault(_collateral) + getCollateralInStrategies(_collateral))
-        ) / Helpers.MAX_PERCENTAGE;
+        uint256 maxCollateralUsage =
+            (strategyData.allocationCap * (getCollateralInVault(_collateral) + getCollateralInStrategies(_collateral)))
+                / Helpers.MAX_PERCENTAGE;
 
         // Get the collateral balance in the specified strategy
         uint256 collateralBalance = IStrategy(_strategy).checkBalance(_collateral);
