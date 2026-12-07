@@ -9,10 +9,10 @@ collaterals = [usdc, usdc_e, usdt, dai, frax, lusd]
 
 collateral_allocation_data = {
     usdc: {aave_strategy: 3333, compound_strategy: 3333, fluid_strategy: 3334},
-    usdc_e: {aave_strategy: 5000, compound_strategy: 5000},
+    usdc_e: {aave_strategy: 1300, compound_strategy: 8700},
     dai: {aave_strategy: 10000},
     lusd: {aave_strategy: 10000},
-    usdt: {stargate_strategy: 3333, aave_strategy: 3333, fluid_strategy: 3334},
+    usdt: {aave_strategy: 5000, fluid_strategy: 5000},
     frax: {stargate_strategy: 0, aave_strategy: 10000},
 }
 
