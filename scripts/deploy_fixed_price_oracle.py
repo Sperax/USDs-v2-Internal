@@ -1,5 +1,8 @@
 """
-Deploy a FixedPriceOracle (default: LUSD at $1) and build the Safe batch that points MasterPriceOracle at it.
+Deploy a FixedPriceOracle ($1) for one token and build the Safe batch that points MasterPriceOracle at it.
+
+Token: env var FIXED_PRICE_TOKEN, one of TOKENS below (default LUSD).
+  FIXED_PRICE_TOKEN=USDS brownie run scripts/deploy_fixed_price_oracle.py simulate --network arbitrum-main-fork-anvil
 
 Entry points (`brownie run scripts/deploy_fixed_price_oracle.py <fn> --network <net>`):
 - simulate          : anvil fork. Deploys from a funded fork account, impersonates the Safe to run
@@ -9,15 +12,26 @@ Entry points (`brownie run scripts/deploy_fixed_price_oracle.py <fn> --network <
                       deployment_data.json key below).
 
 Safe batch = one call: MasterPriceOracle.updateTokenPriceFeed(token, oracle, getTokenPrice(token) calldata).
-Nothing else changes; ChainlinkOracle keeps its LUSD entry but nobody reads it anymore.
+Nothing else changes; the previous source (ChainlinkOracle for LUSD, USDsDIAOracle for USDs) stays deployed, unread.
 """
 
 import os
 import time
 
-from brownie import Contract, FixedPriceOracle, MasterPriceOracle, VaultCore, accounts, chain, network, web3
+from brownie import (
+    Contract,
+    FixedPriceOracle,
+    MasterPriceOracle,
+    SPABuyback,
+    VaultCore,
+    YieldReserve,
+    accounts,
+    chain,
+    network,
+    web3,
+)
 
-from .configurations import LUSD, USDS_OWNER_ADDR
+from .configurations import LUSD, USDC, USDS, USDS_OWNER_ADDR
 from .utils import Action, get_tx_info, get_user, load_deployment_data, print_dict, save_deployment_artifacts, write_batch
 
 # ---------------------------------------------------------------------------
@@ -25,15 +39,21 @@ from .utils import Action, get_tx_info, get_user, load_deployment_data, print_di
 # ---------------------------------------------------------------------------
 SAFE = USDS_OWNER_ADDR
 CHAIN_ID = '42161'
-TOKEN = web3.to_checksum_address(LUSD)
-PRICE_PRECISION = 10**8  # same scale as the Chainlink USD feeds the protocol uses today
+TOKENS = {'LUSD': LUSD, 'USDS': USDS}  # name -> address; name drives artifact, batch and deployment key names
+TOKEN_NAME = os.environ.get('FIXED_PRICE_TOKEN', 'LUSD').upper()
+if TOKEN_NAME not in TOKENS:
+    raise SystemExit(f'FIXED_PRICE_TOKEN must be one of {list(TOKENS)}, got {TOKEN_NAME}')
+TOKEN = web3.to_checksum_address(TOKENS[TOKEN_NAME])
+PRICE_PRECISION = 10**8  # same scale as the Chainlink USD feeds and USDsDIAOracle
 PRICE = 1 * PRICE_PRECISION  # $1.00
-DEPLOYMENT_KEY = 'lusd_fixed_price_oracle'  # key in deployed/<network>/deployment_data.json
+DEPLOYMENT_KEY = f'{TOKEN_NAME.lower()}_fixed_price_oracle'  # key in deployed/<network>/deployment_data.json
 PUBLISH_SRC = False
 
 D = load_deployment_data()
 mpo = MasterPriceOracle.at(D['master_price_oracle'])
 vault = Contract.from_abi('Vault', D['vault'], VaultCore.abi)  # proxy, so from_abi
+spa_buyback = Contract.from_abi('SPABuyback', D['spa_buyback'], SPABuyback.abi)
+yield_reserve = Contract.from_abi('YieldReserve', D['yield_reserve'], YieldReserve.abi)
 
 
 def line(title=''):
@@ -85,7 +105,7 @@ def load_oracle():
 def plan(oracle):
     data = oracle.getTokenPrice.encode_input(TOKEN)
     return [Action(mpo, 'updateTokenPriceFeed', [TOKEN, oracle.address, data],
-                   f'point MasterPriceOracle LUSD feed at FixedPriceOracle {oracle.address} ($1.00, precision 1e8)')]
+                   f'point MasterPriceOracle {TOKEN_NAME} feed at FixedPriceOracle {oracle.address} ($1.00, precision 1e8)')]
 
 
 def preflight(oracle):
@@ -104,14 +124,10 @@ def verify(oracle):
     checks = []
     source, data = mpo.tokenPriceFeed(TOKEN)
     checks.append(('MPO source == FixedPriceOracle', source == oracle.address))
-    checks.append(('MPO msgData == getTokenPrice(LUSD)', web3.to_hex(data) == oracle.getTokenPrice.encode_input(TOKEN)))
+    checks.append((f'MPO msgData == getTokenPrice({TOKEN_NAME})', web3.to_hex(data) == oracle.getTokenPrice.encode_input(TOKEN)))
     price = tuple(mpo.getPrice(TOKEN))
     checks.append((f'MPO getPrice == ({PRICE}, {PRICE_PRECISION}), got {price}', price == (PRICE, PRICE_PRECISION)))
-    try:
-        rv = vault.redeemView['address,uint256'](TOKEN, 10**18)
-        checks.append((f'Vault.redeemView(LUSD, 1e18) works: {rv[0] / 10**18:.6f} LUSD', rv[0] > 0))
-    except Exception as e:
-        checks.append((f'Vault.redeemView(LUSD, 1e18) reverted: {str(e)[:80]}', False))
+    checks += consumer_checks()
     line('Checks')
     ok = True
     for name, passed in checks:
@@ -121,14 +137,42 @@ def verify(oracle):
     return ok
 
 
+def _try(name, fn, ok):
+    try:
+        v = fn()
+        return (f'{name}: {v}', ok(v))
+    except Exception as e:
+        return (f'{name} reverted: {str(e)[:80]}', False)
+
+
+def consumer_checks():
+    """Contracts that read this token's price through MasterPriceOracle."""
+    if TOKEN_NAME == 'LUSD':
+        return [_try('Vault.redeemView(LUSD, 1e18) LUSD out',
+                     lambda: vault.redeemView['address,uint256'](TOKEN, 10**18)[0] / 10**18, lambda v: v > 0)]
+    # USDs at $1: SPA buyback pays SPA value in USDs 1:1, YieldReserve pays $1 of collateral per USDs
+    spa_price = mpo.getPrice(D['SPA'])
+    spa_usd = spa_price[0] / spa_price[1]
+    usdc_price = mpo.getPrice(USDC)
+    usdc_expected = 10**18 * usdc_price[1] // usdc_price[0] / 10**18  # USDC out for 1 USDs at USDs = $1
+    return [
+        _try(f'SPABuyback.getUsdsOutForSpa(1e6 SPA) USDs out, expected {1e6 * spa_usd:.6f}',
+             lambda: spa_buyback.getUsdsOutForSpa(10**24) / 10**18,
+             lambda v: abs(v - 1e6 * spa_usd) < 1e-6),
+        _try(f'YieldReserve.getTokenBForTokenA(USDs, USDC, 1e18) USDC out, expected {usdc_expected:.6f}',
+             lambda: yield_reserve.getTokenBForTokenA(TOKEN, USDC, 10**18) / 10**6,
+             lambda v: abs(v - usdc_expected) < 1e-5),
+    ]
+
+
 def _batch_path():
     return os.path.join('deployed', network.show_active(),
-                        f"Safe_batch_lusd_fixed_price_oracle_{time.strftime('%m-%d-%Y_%H-%M-%S')}.json")
+                        f"Safe_batch_{TOKEN_NAME.lower()}_fixed_price_oracle_{time.strftime('%m-%d-%Y_%H-%M-%S')}.json")
 
 
 def _write(acts):
     path = _batch_path()
-    write_batch('USDs: LUSD fixed price oracle', acts, path, SAFE, CHAIN_ID, f'Built at block {chain.height}.')
+    write_batch(f'USDs: {TOKEN_NAME} fixed price oracle', acts, path, SAFE, CHAIN_ID, f'Built at block {chain.height}.')
     print(f'Safe Transaction Builder batch written to: {path}')
     print('Import it in the Safe UI (Apps -> Transaction Builder -> Load), simulate with Tenderly, then queue.')
 
@@ -171,7 +215,7 @@ def deploy():
     save_deployment_artifacts(
         {'oracle': oracle.address, 'token': TOKEN, 'price': PRICE, 'price_precision': PRICE_PRECISION,
          'transactions': [get_tx_info('Deployment_transaction', oracle.tx)]},
-        'fixedPriceOracle_LUSD', 'Deployment',
+        f'fixedPriceOracle_{TOKEN_NAME}', 'Deployment',
     )
     print(f'Add to deployed/{network.show_active()}/deployment_data.json:  "{DEPLOYMENT_KEY}": "{oracle.address}"\n')
     acts = preflight(oracle)
