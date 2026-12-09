@@ -58,9 +58,7 @@ def main():
         ARB, chainlink_oracle, chainlink_oracle.getTokenPrice.encode_input(ARB)
     )
 
-    spa_oracle = SPAOracle.deploy(
-        master_price_oracle, USDC_E, 10000, 600, 70, {"from": user}, publish_source=PUBLISH_SRC
-    )
+    spa_oracle = SPAOracle.deploy({"from": user}, publish_source=PUBLISH_SRC)
 
     usds_oracle = USDsOracle.deploy(
         master_price_oracle, USDC_E, 500, 600, {"from": user}, publish_source=PUBLISH_SRC

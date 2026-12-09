@@ -9,7 +9,7 @@ import {ChainlinkOracle} from "../../contracts/oracle/ChainlinkOracle.sol";
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 
 interface ICustomOracle {
-    function updateDIAParams(uint256 _weightDIA, uint128 _maxTime) external;
+    function updateDIAMaxTimeThreshold(uint256 _maxTime) external;
 
     function getPrice() external view returns (uint256, uint256);
 }
@@ -26,10 +26,8 @@ contract MasterPriceOracleTest is BaseTest {
     address constant DAI_PRICE_FEED = 0xc5C8E77B397E531B8EC06BFb0048328B30E9eCfB;
     uint96 constant TOKEN_DATA_TIMEOUT = 25 hours;
     uint256 constant TOKEN_DATA_PRECISION = 1e8;
-    uint24 constant SPA_ORACLE_USDCe_FEE_TIER = 10000;
     uint24 constant USDs_ORACLE_USDCe_FEE_TIER = 500;
     uint32 constant USDCe_MA_PERIOD = 600;
-    uint256 constant USDCe_WEIGHT_DIA = 70;
     uint128 constant DIA_MAX_TIME_THRESHOLD = type(uint128).max;
     uint256 constant DUMMY_PRICE = 1e7;
     uint256 constant DUMMY_PREC = 1e8;
@@ -55,10 +53,8 @@ contract MasterPriceOracleTest is BaseTest {
         masterOracle.updateTokenPriceFeed(
             USDCe, address(chainlinkOracle), abi.encodeWithSelector(ChainlinkOracle.getTokenPrice.selector, USDCe)
         );
-        spaOracle = address(
-            new SPAOracle(address(masterOracle), USDCe, SPA_ORACLE_USDCe_FEE_TIER, USDCe_MA_PERIOD, USDCe_WEIGHT_DIA)
-        );
-        ICustomOracle(spaOracle).updateDIAParams(USDCe_WEIGHT_DIA, DIA_MAX_TIME_THRESHOLD);
+        spaOracle = address(new SPAOracle());
+        ICustomOracle(spaOracle).updateDIAMaxTimeThreshold(DIA_MAX_TIME_THRESHOLD);
 
         usdsOracle = address(new USDsOracle(address(masterOracle), USDCe, USDs_ORACLE_USDCe_FEE_TIER, USDCe_MA_PERIOD));
         vm.stopPrank();

@@ -1,0 +1,29 @@
+{
+    "oracle": "0x8a12AC36E2de6D4bDc8e8fD219130ddEF9a651e7",
+    "dia_oracle": "0xDe3112E62c1aA59f91725A344D560753dFF053ba",
+    "dia_key": "SPA/USD",
+    "dia_max_time_threshold": 90000,
+    "owner": "0x5b12d9846F8612E439730d18E1C12634753B1bF1",
+    "transactions": [
+        {
+            "step": "Deployment_transaction",
+            "tx_hash": "0xcda98fe2dd323e6350148f0d3d99c480d9912d05b52d166358c574d266dc3dab",
+            "contract": "SPAOracle",
+            "contract_addr": "0x8a12AC36E2de6D4bDc8e8fD219130ddEF9a651e7",
+            "tx_func": "constructor",
+            "blocknumber": 531503511,
+            "gas_used": 438218,
+            "gas_limit": 488202
+        },
+        {
+            "step": "Transfer_ownership",
+            "tx_hash": "0x54fe4b0647f0e969aef2d73e5929cdebd0a255e37fa864cf269a79d98a15a743",
+            "contract": "SPAOracle",
+            "contract_addr": "0x8a12AC36E2de6D4bDc8e8fD219130ddEF9a651e7",
+            "tx_func": "transferOwnership",
+            "blocknumber": 531503517,
+            "gas_used": 29303,
+            "gas_limit": 32886
+        }
+    ]
+}

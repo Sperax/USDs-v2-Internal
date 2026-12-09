@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity 0.8.19;
 
-import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {SPAOracle, IDiaOracle} from "../../contracts/oracle/SPAOracle.sol";
 import {IUniswapV3Factory} from "@uniswap/v3-core/contracts/interfaces/IUniswapV3Factory.sol";
 import {BaseTest} from "../utils/BaseTest.sol";
@@ -57,163 +56,113 @@ abstract contract BaseUniOracleTest is BaseTest {
     }
 }
 
-contract SPAOracleTest is BaseUniOracleTest {
-    address public constant DIA_ORACLE = 0x7919D08e0f41398cBc1e0A8950Df831e4895c19b;
-    uint128 public constant SPA_PRICE_PRECISION = 1e8;
-    uint24 public constant FEE_TIER = 10000;
-    uint32 public constant MA_PERIOD = 600;
-    uint256 public constant WEIGHT_DIA = 70;
+contract SPAOracleTest is BaseTest {
+    address public constant DIA_ORACLE = 0xDe3112E62c1aA59f91725A344D560753dFF053ba;
+    uint256 public constant SPA_PRICE_PRECISION = 1e8;
+    uint256 public constant DIA_PRECISION = 1e18;
+    uint256 public constant DEFAULT_MAX_TIME = 25 hours;
 
     SPAOracle public spaOracle;
 
-    event DIAParamsUpdated(uint256 weightDIA, uint128 maxTime);
+    event DIAMaxTimeThresholdUpdated(uint256 diaMaxTimeThreshold);
 
-    error InvalidWeight();
     error InvalidTime();
+    error InvalidPrice();
     error PriceTooOld();
 
-    function setUp() public override {
+    function setUp() public virtual override {
         super.setUp();
-        vm.startPrank(USDS_OWNER);
-        spaOracle = new SPAOracle(masterOracle, USDCe, FEE_TIER, MA_PERIOD, WEIGHT_DIA);
-        spaOracle.updateDIAParams(WEIGHT_DIA, type(uint128).max);
-        vm.stopPrank();
+        setArbitrumFork();
+        vm.prank(USDS_OWNER);
+        spaOracle = new SPAOracle();
+    }
+
+    function _mockDIA(uint128 _price, uint128 _lastUpdated) internal {
+        vm.mockCall(
+            DIA_ORACLE,
+            abi.encodeWithSelector(IDiaOracle.getValue.selector, "SPA/USD"),
+            abi.encode(_price, _lastUpdated)
+        );
     }
 }
 
 contract Test_Init is SPAOracleTest {
     function test_initialization() public {
-        assertEq(spaOracle.pool(), IUniswapV3Factory(UNISWAP_FACTORY).getPool(SPA, USDCe, FEE_TIER));
-        assertEq(uint256(spaOracle.maPeriod()), uint256(MA_PERIOD));
-        assertEq(spaOracle.weightDIA(), WEIGHT_DIA);
-    }
-
-    function test_RevertWhen_QuoteTokenFeedMissing() public {
-        vm.expectRevert(abi.encodeWithSelector(QuoteTokenFeedMissing.selector));
-        new SPAOracle(masterOracle, USDS, FEE_TIER, MA_PERIOD, WEIGHT_DIA); // USDS is not added to master oracle
+        assertEq(spaOracle.owner(), USDS_OWNER);
+        assertEq(spaOracle.DIA_ORACLE(), DIA_ORACLE);
+        assertEq(spaOracle.DIA_KEY(), "SPA/USD");
+        assertEq(spaOracle.diaMaxTimeThreshold(), DEFAULT_MAX_TIME);
     }
 }
 
 contract Test_GetPrice is SPAOracleTest {
-    function test_RevertWhen_PriceTooOld() public {
-        vm.startPrank(USDS_OWNER);
-        spaOracle.updateDIAParams(WEIGHT_DIA, 121);
-        vm.stopPrank();
+    function test_GetPrice_liveDIAFeed() public {
+        (uint128 diaPrice, uint128 lastUpdated) = IDiaOracle(DIA_ORACLE).getValue("SPA/USD");
+        assertGt(diaPrice, 0);
+        assertLe(block.timestamp - lastUpdated, DEFAULT_MAX_TIME);
 
+        (uint256 price, uint256 precision) = spaOracle.getPrice();
+        assertEq(precision, SPA_PRICE_PRECISION);
+        assertEq(price, (uint256(diaPrice) * SPA_PRICE_PRECISION) / DIA_PRECISION);
+    }
+
+    function test_GetPrice_scalesTo1e8() public {
+        // $0.002 with 18 decimals
+        _mockDIA(2e15, uint128(block.timestamp));
+        (uint256 price, uint256 precision) = spaOracle.getPrice();
+        assertEq(price, 200_000);
+        assertEq(precision, SPA_PRICE_PRECISION);
+    }
+
+    function testFuzz_GetPrice_scaling(uint128 diaPrice) public {
+        vm.assume(diaPrice >= DIA_PRECISION / SPA_PRICE_PRECISION);
+        _mockDIA(diaPrice, uint128(block.timestamp));
+        (uint256 price,) = spaOracle.getPrice();
+        assertEq(price, (uint256(diaPrice) * SPA_PRICE_PRECISION) / DIA_PRECISION);
+    }
+
+    function test_GetPrice_atMaxAge() public {
+        _mockDIA(2e15, uint128(block.timestamp - DEFAULT_MAX_TIME));
+        (uint256 price,) = spaOracle.getPrice();
+        assertEq(price, 200_000);
+    }
+
+    function test_RevertWhen_PriceTooOld() public {
+        _mockDIA(2e15, uint128(block.timestamp - DEFAULT_MAX_TIME - 1));
         vm.expectRevert(abi.encodeWithSelector(PriceTooOld.selector));
         spaOracle.getPrice();
     }
 
-    function test_GetPrice() public {
-        (uint256 price, uint256 precision) = spaOracle.getPrice();
-        assertEq(precision, SPA_PRICE_PRECISION);
-        assertGt(price, 0);
+    function test_RevertWhen_PriceZero() public {
+        _mockDIA(0, uint128(block.timestamp));
+        vm.expectRevert(abi.encodeWithSelector(InvalidPrice.selector));
+        spaOracle.getPrice();
     }
 
-    function testFuzz_GetPrice_when_period_value_below_minTwapPeriod(uint256 period) public {
-        // this test is to make sure that even if the twap period value is less than MIN_TWAP_PERIOD (10 mins)
-        // we still get the price based on MIN_TWAP_PERIOD (10 mins)
-        vm.assume(period < 10 minutes);
-        address UNISWAP_UTILS = spaOracle.UNISWAP_UTILS();
-        vm.mockCall(
-            UNISWAP_UTILS,
-            abi.encodeWithSignature("getOldestObservationSecondsAgo(address)", spaOracle.pool()),
-            abi.encode(period)
-        );
-        (uint256 price0, uint256 precision0) = spaOracle.getPrice();
-
-        vm.mockCall(
-            UNISWAP_UTILS,
-            abi.encodeWithSignature("getOldestObservationSecondsAgo(address)", spaOracle.pool()),
-            abi.encode(10 minutes)
-        );
-        (uint256 price1, uint256 precision1) = spaOracle.getPrice();
-
-        assertEq(price0, price1);
-        assertEq(precision0, precision1);
+    function test_RevertWhen_PriceRoundsToZero() public {
+        // below 1e-8 USD
+        _mockDIA(uint128(DIA_PRECISION / SPA_PRICE_PRECISION - 1), uint128(block.timestamp));
+        vm.expectRevert(abi.encodeWithSelector(InvalidPrice.selector));
+        spaOracle.getPrice();
     }
 }
 
-contract Test_setUniMAPriceData is SPAOracleTest {
-    error InvalidMaPeriod();
-
+contract Test_UpdateDIAMaxTimeThreshold is SPAOracleTest {
     function test_RevertWhen_notOwner() public {
         vm.expectRevert("Ownable: caller is not the owner");
-        spaOracle.setUniMAPriceData(SPA, USDCe, 10000, 600);
-    }
-
-    function test_RevertWhen_invalidData() public useKnownActor(USDS_OWNER) {
-        vm.expectRevert(abi.encodeWithSelector(FeedUnavailable.selector));
-        spaOracle.setUniMAPriceData(SPA, FRAX, 3000, 600);
-    }
-
-    function test_setUniMAPriceData() public useKnownActor(USDS_OWNER) {
-        vm.expectEmit(true, true, true, true);
-        emit UniMAPriceDataChanged(USDCe, 10000, 700);
-        spaOracle.setUniMAPriceData(SPA, USDCe, 10000, 700);
-        assertEq(spaOracle.quoteToken(), USDCe);
-        assertEq(spaOracle.maPeriod(), 700);
-        assertEq(spaOracle.quoteTokenPrecision(), uint128(10) ** ERC20(USDCe).decimals());
-    }
-
-    function test_RevertWhen_invalidMaPeriod() public useKnownActor(USDS_OWNER) {
-        vm.expectRevert(abi.encodeWithSelector(InvalidMaPeriod.selector));
-        spaOracle.setUniMAPriceData(SPA, USDCe, 10000, 599);
-
-        vm.expectRevert(abi.encodeWithSelector(InvalidMaPeriod.selector));
-        spaOracle.setUniMAPriceData(SPA, USDCe, 10000, 7201);
-    }
-}
-
-contract Test_updateMasterOracle is SPAOracleTest {
-    function test_RevertWhen_notOwner() public {
-        vm.expectRevert("Ownable: caller is not the owner");
-        spaOracle.updateMasterOracle(masterOracle);
-    }
-
-    function test_RevertWhen_invalidAddress() public useKnownActor(USDS_OWNER) {
-        vm.expectRevert(abi.encodeWithSelector(InvalidAddress.selector));
-        spaOracle.updateMasterOracle(address(0));
-    }
-
-    function test_RevertWhen_quoteTokenPriceFeedUnavailable() public useKnownActor(USDS_OWNER) {
-        IMasterOracle(masterOracle).removeTokenPriceFeed(USDCe);
-        vm.expectRevert(abi.encodeWithSelector(QuoteTokenFeedMissing.selector));
-        spaOracle.updateMasterOracle(masterOracle);
-    }
-
-    function test_updateMasterOracle() public useKnownActor(USDS_OWNER) {
-        vm.expectEmit(true, true, true, true);
-        emit MasterOracleUpdated(masterOracle);
-        spaOracle.updateMasterOracle(masterOracle);
-        assertEq(spaOracle.masterOracle(), masterOracle);
-    }
-}
-
-contract Test_UpdateDIAWeight is SPAOracleTest {
-    function test_RevertWhen_notOwner() public {
-        vm.expectRevert("Ownable: caller is not the owner");
-        spaOracle.updateDIAParams(60, 600);
-    }
-
-    function test_RevertWhen_invalidWeight() public useKnownActor(USDS_OWNER) {
-        uint256 newWeight = spaOracle.MAX_WEIGHT() + 10;
-        vm.expectRevert(abi.encodeWithSelector(InvalidWeight.selector));
-        spaOracle.updateDIAParams(newWeight, 600);
+        spaOracle.updateDIAMaxTimeThreshold(600);
     }
 
     function test_RevertWhen_invalidTime() public useKnownActor(USDS_OWNER) {
         vm.expectRevert(abi.encodeWithSelector(InvalidTime.selector));
-        spaOracle.updateDIAParams(80, 80);
+        spaOracle.updateDIAMaxTimeThreshold(120);
     }
 
-    function test_updateDIAParams() public useKnownActor(USDS_OWNER) {
-        uint256 newWeight = 80;
-        uint128 maxTime = 600;
+    function test_updateDIAMaxTimeThreshold() public useKnownActor(USDS_OWNER) {
+        uint256 maxTime = 600;
         vm.expectEmit(true, true, true, true);
-        emit DIAParamsUpdated(newWeight, maxTime);
-        spaOracle.updateDIAParams(newWeight, maxTime);
-        assertEq(spaOracle.weightDIA(), newWeight);
+        emit DIAMaxTimeThresholdUpdated(maxTime);
+        spaOracle.updateDIAMaxTimeThreshold(maxTime);
         assertEq(spaOracle.diaMaxTimeThreshold(), maxTime);
     }
 }

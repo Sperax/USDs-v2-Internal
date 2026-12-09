@@ -23,7 +23,7 @@ import {AaveStrategy} from "../../contracts/strategies/aave/AaveStrategy.sol";
 import {CompoundStrategy} from "../../contracts/strategies/compound/CompoundStrategy.sol";
 
 interface ICustomOracle {
-    function updateDIAParams(uint256 _weightDIA, uint128 _maxTime) external;
+    function updateDIAMaxTimeThreshold(uint256 _maxTime) external;
 
     function getPrice() external view returns (uint256, uint256);
 }
@@ -98,8 +98,8 @@ abstract contract PreMigrationSetup is Setup {
         masterOracle.updateTokenPriceFeed(
             USDCe, address(chainlinkOracle), abi.encodeWithSelector(ChainlinkOracle.getTokenPrice.selector, USDCe)
         );
-        spaOracle = deployCode("SPAOracle.sol:SPAOracle", abi.encode(address(masterOracle), USDCe, 10000, 600, 70));
-        ICustomOracle(address(spaOracle)).updateDIAParams(70, type(uint128).max);
+        spaOracle = deployCode("SPAOracle.sol:SPAOracle");
+        ICustomOracle(address(spaOracle)).updateDIAMaxTimeThreshold(type(uint128).max);
         usdsOracle = deployCode("USDsOracle.sol", abi.encode(address(masterOracle), USDCe, 500, 600));
 
         updatePriceFeeds();
